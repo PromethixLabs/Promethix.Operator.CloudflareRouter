@@ -20,7 +20,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "app.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "ingress",
@@ -34,7 +34,7 @@ public sealed class TunnelPublicHostnameMappingTests
 
         _ = resource.Spec.Enabled.Should().BeTrue();
         _ = resource.Spec.Cloudflare.Proxied.Should().BeTrue();
-        _ = resource.Spec.TunnelRef.Name.Should().Be("delta-public");
+        _ = resource.Spec.TunnelRef.Name.Should().Be("public-tunnel");
         _ = resource.Spec.Target.Mode.Should().Be("ingress");
         Assert.NotNull(resource.Spec.Target.Ingress);
         _ = resource.Spec.Target.Ingress.ClassName.Should().Be("traefik-cloudflare-tunnel");
@@ -47,7 +47,7 @@ public sealed class TunnelPublicHostnameMappingTests
         var options = new KubernetesOperatorOptions
         {
             ManagedClassName = "public",
-            ManagedTunnelName = "delta-public",
+            ManagedTunnelName = "public-tunnel",
             ManagedIngressClassName = "traefik-cloudflare-tunnel",
             IngressTargetUrl = new Uri("https://traefik-cloudflare-tunnel.edge-system.svc.cluster.local"),
             ManagedFinalizerName = "edge.promethix.net/tunnelpublichostname-protection",
@@ -80,7 +80,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "whoami.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "ingress",
@@ -206,7 +206,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "api.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -247,7 +247,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "api.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -287,7 +287,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "api.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -328,7 +328,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "api.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -365,8 +365,8 @@ public sealed class TunnelPublicHostnameMappingTests
             Spec = new TunnelPublicHostnameSpec
             {
                 ClassName = "public",
-                Hostname = "api.delta.promethix.net",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                Hostname = "api.apps.example.com",
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -413,12 +413,12 @@ public sealed class TunnelPublicHostnameMappingTests
         _ = managedIntent.SecurityPolicy.Should().NotBeNull();
         var securityPolicy = managedIntent.SecurityPolicy;
         Assert.NotNull(securityPolicy);
-        _ = securityPolicy.Hostname.Should().Be("api.delta.promethix.net");
+        _ = securityPolicy.Hostname.Should().Be("api.apps.example.com");
         _ = securityPolicy.RateLimitRules.Should().ContainSingle();
 
         var rule = securityPolicy.RateLimitRules.Single();
         _ = rule.Name.Should().Be("api-v1");
-        _ = rule.Expression.Should().Be("(http.host eq \"api.delta.promethix.net\" and starts_with(http.request.uri.path, \"/v1/\"))");
+        _ = rule.Expression.Should().Be("(http.host eq \"api.apps.example.com\" and starts_with(http.request.uri.path, \"/v1/\"))");
         _ = rule.RequestsPerPeriod.Should().Be(60);
         _ = rule.PeriodSeconds.Should().Be(10);
         _ = rule.Action.Should().Be("managed_challenge");
@@ -440,8 +440,8 @@ public sealed class TunnelPublicHostnameMappingTests
             Spec = new TunnelPublicHostnameSpec
             {
                 ClassName = "public",
-                Hostname = "api.delta.promethix.net",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                Hostname = "api.apps.example.com",
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -489,7 +489,7 @@ public sealed class TunnelPublicHostnameMappingTests
         _ = invalidIntent.Should().NotBeNull();
         Assert.NotNull(invalidIntent);
         _ = invalidIntent.Reason.Should().Be(
-            "No Cloudflare zone is configured for hostname 'api.delta.promethix.net'. Configure CloudflareTunnel:ZoneMappings or the legacy CloudflareTunnel:ZoneId.");
+            "No Cloudflare zone is configured for hostname 'api.apps.example.com'. Configure CloudflareTunnel:ZoneMappings or the legacy CloudflareTunnel:ZoneId.");
     }
 
     [Fact]
@@ -506,8 +506,8 @@ public sealed class TunnelPublicHostnameMappingTests
                 });
                 options.ZoneMappings.Add(new CloudflareZoneMapping
                 {
-                    HostnameSuffix = "delta.promethix.net",
-                    ZoneId = "zone-delta",
+                    HostnameSuffix = "apps.example.com",
+                    ZoneId = "zone-apps",
                 });
             });
         var resource = CreateRateLimitedResource("managed_challenge");
@@ -518,7 +518,7 @@ public sealed class TunnelPublicHostnameMappingTests
         _ = managedIntent.Should().NotBeNull();
         Assert.NotNull(managedIntent);
         Assert.NotNull(managedIntent.SecurityPolicy);
-        _ = managedIntent.SecurityPolicy.ZoneId.Should().Be("zone-delta");
+        _ = managedIntent.SecurityPolicy.ZoneId.Should().Be("zone-apps");
     }
 
     [Fact]
@@ -597,7 +597,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "whoami.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "ingress",
@@ -630,7 +630,7 @@ public sealed class TunnelPublicHostnameMappingTests
             {
                 ClassName = "public",
                 Hostname = "whoami.apps.example.com",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "ingress",
@@ -655,8 +655,8 @@ public sealed class TunnelPublicHostnameMappingTests
             Spec = new TunnelPublicHostnameSpec
             {
                 ClassName = "public",
-                Hostname = "api.delta.promethix.net",
-                TunnelRef = new TunnelReferenceSpec { Name = "delta-public" },
+                Hostname = "api.apps.example.com",
+                TunnelRef = new TunnelReferenceSpec { Name = "public-tunnel" },
                 Target = new TunnelTargetSpec
                 {
                     Mode = "direct",
@@ -706,7 +706,7 @@ public sealed class TunnelPublicHostnameMappingTests
         var kubernetesOptions = new KubernetesOperatorOptions
         {
             ManagedClassName = "public",
-            ManagedTunnelName = "delta-public",
+            ManagedTunnelName = "public-tunnel",
             ManagedIngressClassName = "traefik-cloudflare-tunnel",
             IngressTargetUrl = new Uri("https://default.edge-system.svc.cluster.local"),
             ManagedFinalizerName = "edge.promethix.net/tunnelpublichostname-protection",

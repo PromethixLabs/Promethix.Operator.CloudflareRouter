@@ -301,7 +301,7 @@ public sealed class ManagedTunnelPublicHostnameValidatorTests
         var options = new KubernetesOperatorOptions
         {
             ManagedClassName = "public",
-            ManagedTunnelName = "delta-public",
+            ManagedTunnelName = "public-tunnel",
             ManagedIngressClassName = "traefik-cloudflare-tunnel",
             IngressTargetUrl = new Uri("https://traefik-cloudflare-tunnel.edge-system.svc.cluster.local"),
             ManagedFinalizerName = "edge.promethix.net/tunnelpublichostname-protection",
@@ -345,7 +345,7 @@ public sealed class ManagedTunnelPublicHostnameValidatorTests
                 Hostname = hostname,
                 TunnelRef = new TunnelReferenceSpec
                 {
-                    Name = "delta-public",
+                    Name = "public-tunnel",
                 },
                 Target = new TunnelTargetSpec
                 {

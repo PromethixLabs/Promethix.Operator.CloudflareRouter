@@ -33,7 +33,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
     public async Task ValidateAsyncShouldAllowDeletingManagedResourceUpdates()
     {
         var service = CreateService();
-        var resource = CreateResource("public", "delta-public", "rate-limit-test.promethix.dev");
+        var resource = CreateResource("public", "public-tunnel", "rate-limit-test.example.com");
         resource.Metadata.DeletionTimestamp = DateTime.UtcNow;
         resource.Spec.Target = new TunnelTargetSpec
         {
@@ -67,7 +67,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
     public async Task ValidateAsyncShouldRejectInvalidManagedResources()
     {
         var service = CreateService();
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Target = new TunnelTargetSpec
         {
             Mode = "ingress",
@@ -90,7 +90,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
     public async Task ValidateAsyncShouldAllowIngressServiceMatchingConfiguredTargetWhenOverrideDisabled()
     {
         var service = CreateService();
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Target = new TunnelTargetSpec
         {
             Mode = "ingress",
@@ -117,7 +117,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
     public async Task ValidateAsyncShouldRejectIngressServiceOverrideWhenItTargetsDifferentService()
     {
         var service = CreateService();
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Target = new TunnelTargetSpec
         {
             Mode = "ingress",
@@ -146,7 +146,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
     public async Task ValidateAsyncShouldRejectRateLimitedHostnameWhenZoneMappingIsMissing()
     {
         var service = CreateService(routingConfigure: options => options.SecurityPoliciesEnabled = true);
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Cloudflare = new CloudflareRouteSpec
         {
             Security = new CloudflareSecuritySpec
@@ -190,7 +190,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
                     ZoneId = "zone-1",
                 });
             });
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Cloudflare = new CloudflareRouteSpec
         {
             Security = new CloudflareSecuritySpec
@@ -235,7 +235,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
                     ZoneId = "zone-1",
                 });
             });
-        var resource = CreateResource("public", "delta-public", "whoami.example.com");
+        var resource = CreateResource("public", "public-tunnel", "whoami.example.com");
         resource.Spec.Cloudflare = new CloudflareRouteSpec
         {
             Security = new CloudflareSecuritySpec
@@ -282,7 +282,7 @@ public sealed class TunnelPublicHostnameAdmissionServiceTests
             Options.Create(new KubernetesOperatorOptions
             {
                 ManagedClassName = "public",
-                ManagedTunnelName = "delta-public",
+                ManagedTunnelName = "public-tunnel",
                 ManagedIngressClassName = "traefik-cloudflare-tunnel",
                 IngressTargetUrl = new Uri("https://traefik-cloudflare-tunnel.edge-system.svc.cluster.local"),
                 IngressServiceOverrideMode = nameof(IngressServiceOverrideMode.ConfiguredTargetOnly),

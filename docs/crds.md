@@ -19,7 +19,7 @@ Required fields:
 - `spec.tunnelRef.name`
 - `spec.target`
 
-Common fields:
+Common fields for the starter installation (add one of the target blocks below):
 
 ```yaml
 apiVersion: edge.promethix.net/v1alpha1
@@ -29,10 +29,10 @@ metadata:
   namespace: demo
 spec:
   className: public
-  hostname: app.example.com
+  hostname: api.apps.example.com
   enabled: true
   tunnelRef:
-    name: public
+    name: public-tunnel
 ```
 
 ## Ingress Target
@@ -47,11 +47,6 @@ spec:
     mode: ingress
     ingress:
       className: traefik-cloudflare-tunnel
-      service:
-        name: traefik-cloudflare-tunnel
-        namespace: edge-system
-        port: 443
-        scheme: https
 ```
 
 For HTTPS ingress targets, the operator sets Cloudflare `originRequest.originServerName` to `spec.hostname`.
@@ -74,13 +69,27 @@ spec:
       service:
         name: api
         namespace: demo
-        port: 8443
-        scheme: https
+        port: 80
+        scheme: http
 ```
 
 Full example:
 
 - [direct-origin-app.yaml](../examples/direct-origin-app.yaml)
+
+## Route status
+
+Inspect `status.conditions` with `kubectl -n demo get tunnelpublichostname api-direct -o yaml` after applying the direct-service example. Read the `Ready` condition and its message.
+
+| Status | Reason | Meaning |
+| --- | --- | --- |
+| False | Planned | The operator calculated a route change during dry-run. |
+| True | Reconciled | The operator reconciled the route intent. Check origin reachability separately. |
+| False | InvalidSpec | The operator rejected the stored intent. The message identifies the validation failure. |
+| False | Conflict | The hostname already exists and this operator has no ownership record for it. |
+| False | ReconcileFailed | Reconciliation failed. Inspect the message for the cause. |
+
+An admission denial appears in the API response when applying the manifest.
 
 ## Cloudflare Settings
 

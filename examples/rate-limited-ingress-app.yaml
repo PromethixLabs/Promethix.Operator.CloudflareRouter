@@ -5,7 +5,7 @@ metadata:
   namespace: demo
 spec:
   className: public
-  hostname: api.example.com
+  hostname: api.apps.example.com
   enabled: true
   tunnelRef:
     name: public-tunnel

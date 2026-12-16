@@ -4,11 +4,12 @@ These manifests show one way to deploy the operator with Flux using the public P
 
 Start here if you want a simple Flux deployment:
 
-1. Apply `namespace.yaml`
-2. Create a real Cloudflare Secret from `cloudflare-secret.example.yaml`
-3. Apply `helmrepository.yaml`
-4. Start with `helmrelease.yaml`
-5. Apply `kustomization.yaml`
+With Flux installed in `flux-system`, run these commands from the repository root.
+
+1. Create the operator namespace with `kubectl apply -f examples/flux/namespace.yaml`.
+2. Provision the Secret in that namespace using your secret manager or the [Quick Start Secret command](../../README.md#quick-start). The example Secret lists the required keys and is excluded from the bundle.
+3. Apply the starter with `kubectl apply -k examples/flux`, or point your Flux Kustomization at that directory.
+4. Inspect readiness with `kubectl -n cloudflare-tunnel-operator-system get helmrelease cloudflare-tunnel-operator`.
 
 They are intentionally generic. Replace:
 
@@ -16,7 +17,10 @@ They are intentionally generic. Replace:
 - namespace names
 - ingress target service URL
 - image tag, if you want to override the chart `appVersion`
-- chart version range
+
+The starter pins chart `1.2.2-rc1` for dry-run evaluation. See the [rollout checks](../../docs/releases/1.2.1.md) before enabling writes.
+
+After Flux reports the HelmRelease ready, follow the [test app and dry-run steps](../../README.md#create-a-test-app). The shared demo namespace and sample hostnames match the starter allowlist.
 
 Files:
 
@@ -37,7 +41,7 @@ Do not commit real Cloudflare credentials in plain text. Use SOPS, External Secr
 - operator-wide hostname suffix allowlist enabled
 - cross-namespace direct targets disabled
 - destructive Cloudflare mutations blocked by default
-- webhook enabled with cert-manager-backed TLS
+- webhook enabled with cert-manager-backed TLS and initial failure policy `Ignore`. After confirming certificate readiness and an admission denial, set the policy to `Fail` in Git
 - ingress service override mode set to `ConfiguredTargetOnly`, so only the approved shared ingress target is accepted
 - dedicated webhook TLS secret name, so webhook cert rotation can be managed explicitly
 

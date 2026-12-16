@@ -5,3 +5,6 @@ TestResults/
 .idea/
 .vscode/
 *.user
+
+# Local development and incident notes
+exclude.*

@@ -116,7 +116,7 @@ public sealed class KubernetesHostnameOwnershipValidatorTests
                 Hostname = hostname,
                 TunnelRef = new TunnelReferenceSpec
                 {
-                    Name = "delta-public",
+                    Name = "public-tunnel",
                 },
             },
         };

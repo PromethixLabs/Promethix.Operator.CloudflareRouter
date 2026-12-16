@@ -71,12 +71,35 @@ Before you start:
 
 Add the Helm repository:
 
+```bash
+helm repo add promethix https://charts.promethix.dev
+helm repo update
+```
+
+<details>
+<summary>PowerShell</summary>
+
 ```powershell
 helm repo add promethix https://charts.promethix.dev
 helm repo update
 ```
 
+</details>
+
 Create a namespace and Cloudflare Secret:
+
+```bash
+kubectl create namespace cloudflare-tunnel-operator-system
+
+kubectl create secret generic cloudflare-tunnel-operator \
+  --namespace cloudflare-tunnel-operator-system \
+  --from-literal=CLOUDFLARE_API_TOKEN=replace-me \
+  --from-literal=CLOUDFLARE_ACCOUNT_ID=replace-me \
+  --from-literal=CLOUDFLARE_TUNNEL_ID=replace-me
+```
+
+<details>
+<summary>PowerShell</summary>
 
 ```powershell
 kubectl create namespace cloudflare-tunnel-operator-system
@@ -88,6 +111,8 @@ kubectl create secret generic cloudflare-tunnel-operator `
   --from-literal=CLOUDFLARE_TUNNEL_ID=replace-me
 ```
 
+</details>
+
 Cloudflare token requirement:
 
 - read-only / dry-run: account-scoped `Cloudflare Tunnel Read`
@@ -95,13 +120,31 @@ Cloudflare token requirement:
 
 The operator manages an existing Cloudflare Tunnel configuration. It does not require Zone DNS permissions for its current behavior.
 
-Install the operator:
+The examples pin chart `1.2.2-rc1` for dry-run evaluation. A recommendation for write-enabled production use is pending rollout validation. See the [affected versions and staging checks](docs/releases/1.2.1.md).
+
+```bash
+helm upgrade --install cloudflare-tunnel-operator \
+  promethix/promethix-cloudflare-tunnel-operator \
+  --namespace cloudflare-tunnel-operator-system \
+  --create-namespace \
+  --version "1.2.2-rc1" \
+  --set image.repository=ghcr.io/promethixlabs/cloudflare-tunnel-operator \
+  --set cloudflare.existingSecretName=cloudflare-tunnel-operator \
+  --set operator.managedTunnelName=public-tunnel \
+  --set operator.managedIngressClassName=traefik-cloudflare-tunnel \
+  --set operator.ingressTargetUrl=https://traefik-cloudflare-tunnel.traefik.svc.cluster.local \
+  --set operator.applyChanges=false
+```
+
+<details>
+<summary>PowerShell</summary>
 
 ```powershell
 helm upgrade --install cloudflare-tunnel-operator `
   promethix/promethix-cloudflare-tunnel-operator `
   --namespace cloudflare-tunnel-operator-system `
   --create-namespace `
+  --version "1.2.2-rc1" `
   --set image.repository=ghcr.io/promethixlabs/cloudflare-tunnel-operator `
   --set cloudflare.existingSecretName=cloudflare-tunnel-operator `
   --set operator.managedTunnelName=public-tunnel `
@@ -110,12 +153,34 @@ helm upgrade --install cloudflare-tunnel-operator `
   --set operator.applyChanges=false
 ```
 
-Create a test app:
+</details>
 
-- ingress-backed example: [examples/ingress-backed-app.yaml](examples/ingress-backed-app.yaml)
-- direct-service example: [examples/direct-origin-app.yaml](examples/direct-origin-app.yaml)
+### Create a test app
 
-For a first run, keep `operator.applyChanges=false`. That lets you confirm the CRs are valid and see planned behavior without writing Cloudflare config. After that, set `operator.applyChanges=true`.
+Apply the annotated namespace and start with the direct-service example. It uses the sample hostname `api.apps.example.com` and works with the Flux starter allowlist.
+
+```bash
+kubectl apply -f examples/demo-namespace.yaml
+kubectl apply -f examples/direct-origin-app.yaml
+kubectl -n demo get tunnelpublichostname api-direct -o yaml
+```
+
+To check the demo backend independently, run `kubectl -n demo port-forward service/api 8080:80` and open `http://localhost:8080`. The response includes the pod hostname.
+
+Once the operator has reconciled, a new route that would change the tunnel configuration shows this condition under `status.conditions`:
+
+```yaml
+- type: Ready
+  status: "False"
+  reason: Planned
+  message: Route change planned but not applied.
+```
+
+If status is empty, rerun the command after reconciliation. If the API rejects the manifest, read the error from `kubectl apply`. If the resource exists and reports `InvalidSpec` or another failure reason, read the condition message for details. A route that already matches the tunnel configuration can report `Reconciled`.
+
+For the [ingress-backed example](examples/ingress-backed-app.yaml), apply it after the same namespace and inspect `whoami-public` in place of `api-direct`. It assumes the configured ingress class and TLS setup are available.
+
+Keep `operator.applyChanges=false` while checking the plan. Before enabling writes, substitute a hostname in a zone you control, update both suffix policies to match, and use the write-scoped tunnel token.
 
 If you use Flux instead of manual Helm, start with:
 
@@ -159,6 +224,13 @@ kubectl annotate namespace my-apps `
   edge.promethix.net/allowed-hostname-suffixes=apps.example.com,internal.example.com
 ```
 
+Save the hostname allowlist in `operator-values.yaml`. Helm treats commas in command-line assignments as field separators.
+
+```yaml
+operator:
+  allowedHostnameSuffixes: "apps.example.com,internal.example.com"
+```
+
 Install the chart:
 
 ```powershell
@@ -170,7 +242,8 @@ helm upgrade --install cloudflare-tunnel-operator `
   --set cloudflare.existingSecretName=cloudflare-tunnel-operator `
   --set operator.managedTunnelName=public-tunnel `
   --set operator.ingressTargetUrl=https://traefik-cloudflare-tunnel.traefik.svc.cluster.local `
-  --set operator.allowedHostnameSuffixes=apps.example.com,internal.example.com `
+  --version 1.2.2-rc1 `
+  --values operator-values.yaml `
   --set operator.applyChanges=false
 ```
 
@@ -200,16 +273,13 @@ The validating admission webhook is optional. For shared clusters it is a good n
 The operator keeps its normal HTTP management and health endpoint on port `8080` even when the webhook TLS listener is enabled on `8443`, so the standard liveness and readiness probes remain valid in both modes.
 Use a dedicated webhook certificate secret, and when changing issuers prefer rotating by changing `webhook.certificate.secretName` rather than reusing an old secret issued by a different signer. The chart now derives the managed `Certificate` object identity from that secret name so a secret rotation creates a fresh cert-manager certificate resource instead of trying to patch an older one in place.
 
-Example:
+For an existing evaluation install at `1.2.2-rc1`, use your issuer name and retain the release values while enabling the webhook:
 
-```powershell
-helm upgrade --install cloudflare-tunnel-operator `
-  promethix/promethix-cloudflare-tunnel-operator `
-  --namespace cloudflare-tunnel-operator-system `
-  --set webhook.enabled=true `
-  --set webhook.certificate.issuerRef.name=platform-ca `
-  --set webhook.failurePolicy=Fail
+```bash
+helm upgrade cloudflare-tunnel-operator promethix/promethix-cloudflare-tunnel-operator --namespace cloudflare-tunnel-operator-system --version 1.2.2-rc1 --reuse-values --set webhook.enabled=true --set webhook.certificate.issuerRef.name=platform-ca --set webhook.failurePolicy=Ignore
 ```
+
+Wait for the webhook Certificate to report Ready and confirm the API server reaches the webhook by submitting a schema-valid hostname outside the demo namespace allowlist with `kubectl apply --dry-run=server`. Look for a denial from the operator webhook. Once verified, repeat the upgrade with `webhook.failurePolicy=Fail`. For other installations, use their installed chart version and issuer.
 
 For shared clusters, the recommended ingress posture is:
 
@@ -238,13 +308,26 @@ https://trust.promethix.dev/cosign/promethix-code-signing.pub
 
 Verify an image by digest:
 
+```bash
+curl -fsSLO https://trust.promethix.dev/cosign/promethix-code-signing.pub
+
+cosign verify \
+  --key promethix-code-signing.pub \
+  "ghcr.io/promethixlabs/cloudflare-tunnel-operator@sha256:<digest>"
+```
+
+<details>
+<summary>PowerShell</summary>
+
 ```powershell
 curl.exe -fsSLO https://trust.promethix.dev/cosign/promethix-code-signing.pub
 
 cosign verify `
   --key promethix-code-signing.pub `
-  ghcr.io/promethixlabs/cloudflare-tunnel-operator@sha256:<digest>
+  "ghcr.io/promethixlabs/cloudflare-tunnel-operator@sha256:<digest>"
 ```
+
+</details>
 
 Use immutable digests for verification rather than mutable tags such as `latest`.
 
@@ -270,8 +353,4 @@ Architecture notes are in [docs/architecture.md](docs/architecture.md).
 
 ## License
 
-Licensed under the GNU General Public License v2. See `LICENSE`.
-
-### Reconciliation incident and candidate validation
-
-Delta's affected production deployment used chart and image `1.2.0-rc2` and is paused at zero replicas through GitOps. See [the hardening candidate notes](docs/releases/1.2.1-hardening.md) for changes, diagnostics, staging gates and rollback. A candidate publication does not authorize restoring production replicas.
+Licensed under the [GNU General Public License version 2](LICENSE) (`GPL-2.0-only`).

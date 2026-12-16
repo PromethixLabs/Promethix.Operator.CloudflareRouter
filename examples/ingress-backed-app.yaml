@@ -38,17 +38,17 @@ metadata:
   name: whoami
   namespace: demo
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: whoami.example.com
+    external-dns.alpha.kubernetes.io/hostname: whoami.apps.example.com
     cert-manager.io/cluster-issuer: letsencrypt-production
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik-cloudflare-tunnel
   tls:
     - hosts:
-        - whoami.example.com
+        - whoami.apps.example.com
       secretName: whoami-example-com-tls
   rules:
-    - host: whoami.example.com
+    - host: whoami.apps.example.com
       http:
         paths:
           - path: /
@@ -66,7 +66,7 @@ metadata:
   namespace: demo
 spec:
   className: public
-  hostname: whoami.example.com
+  hostname: whoami.apps.example.com
   enabled: true
   tunnelRef:
     name: public-tunnel
@@ -74,7 +74,7 @@ spec:
     mode: ingress
     ingress:
       className: traefik-cloudflare-tunnel
-      # The operator will emit originRequest.originServerName=whoami.example.com
+      # The operator will emit originRequest.originServerName=whoami.apps.example.com
       # so cloudflared verifies the Traefik certificate against the public hostname.
       # The Cloudflare Tunnel origin is the operator's configured ingressTargetUrl.
   cloudflare:
