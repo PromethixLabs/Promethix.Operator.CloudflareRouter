@@ -18,7 +18,7 @@ They are intentionally generic. Replace:
 - ingress target service URL
 - image tag, if you want to override the chart `appVersion`
 
-The starter pins chart `1.2.2-rc1` for dry-run evaluation. See the [rollout checks](../../docs/releases/1.2.1.md) before enabling writes.
+The starter pins stable chart `1.2.2` and uses its matching image. The starter begins in dry-run and sets `CreateUpdateOnly` with both deletion limits at zero. Follow the [write-enable steps](../../README.md#enable-writes) when you are ready, applying the values in your HelmRelease.
 
 After Flux reports the HelmRelease ready, follow the [test app and dry-run steps](../../README.md#create-a-test-app). The shared demo namespace and sample hostnames match the starter allowlist.
 

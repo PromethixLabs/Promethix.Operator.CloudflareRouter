@@ -12,7 +12,7 @@ spec:
         kind: HelmRepository
         name: promethix
         namespace: flux-system
-      version: "1.2.2-rc1"
+      version: "1.2.2"
   values:
     image:
       repository: ghcr.io/promethixlabs/cloudflare-tunnel-operator
@@ -32,6 +32,9 @@ spec:
       allowedHostnameSuffixes: "apps.example.com,internal.example.com"
       ownershipConfigMapNamespace: cloudflare-tunnel-operator-system
       applyChanges: false
+      mutationMode: CreateUpdateOnly
+      maxDeleteCount: 0
+      maxDeletePercentage: 0
       securityPolicies:
         enabled: false
     webhook:

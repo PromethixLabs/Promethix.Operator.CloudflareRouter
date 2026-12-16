@@ -120,19 +120,21 @@ Cloudflare token requirement:
 
 The operator manages an existing Cloudflare Tunnel configuration. It does not require Zone DNS permissions for its current behavior.
 
-The examples pin chart `1.2.2-rc1` for dry-run evaluation. A recommendation for write-enabled production use is pending rollout validation. See the [affected versions and staging checks](docs/releases/1.2.1.md).
+After `helm repo update`, the Helm commands below select the latest stable chart. Leave `image.tag` unset to use the operator image specified by the chart.
 
 ```bash
 helm upgrade --install cloudflare-tunnel-operator \
   promethix/promethix-cloudflare-tunnel-operator \
   --namespace cloudflare-tunnel-operator-system \
   --create-namespace \
-  --version "1.2.2-rc1" \
   --set image.repository=ghcr.io/promethixlabs/cloudflare-tunnel-operator \
   --set cloudflare.existingSecretName=cloudflare-tunnel-operator \
   --set operator.managedTunnelName=public-tunnel \
   --set operator.managedIngressClassName=traefik-cloudflare-tunnel \
   --set operator.ingressTargetUrl=https://traefik-cloudflare-tunnel.traefik.svc.cluster.local \
+  --set operator.mutationMode=CreateUpdateOnly \
+  --set operator.maxDeleteCount=0 \
+  --set operator.maxDeletePercentage=0 \
   --set operator.applyChanges=false
 ```
 
@@ -144,12 +146,14 @@ helm upgrade --install cloudflare-tunnel-operator `
   promethix/promethix-cloudflare-tunnel-operator `
   --namespace cloudflare-tunnel-operator-system `
   --create-namespace `
-  --version "1.2.2-rc1" `
   --set image.repository=ghcr.io/promethixlabs/cloudflare-tunnel-operator `
   --set cloudflare.existingSecretName=cloudflare-tunnel-operator `
   --set operator.managedTunnelName=public-tunnel `
   --set operator.managedIngressClassName=traefik-cloudflare-tunnel `
   --set operator.ingressTargetUrl=https://traefik-cloudflare-tunnel.traefik.svc.cluster.local `
+  --set operator.mutationMode=CreateUpdateOnly `
+  --set operator.maxDeleteCount=0 `
+  --set operator.maxDeletePercentage=0 `
   --set operator.applyChanges=false
 ```
 
@@ -180,7 +184,13 @@ If status is empty, rerun the command after reconciliation. If the API rejects t
 
 For the [ingress-backed example](examples/ingress-backed-app.yaml), apply it after the same namespace and inspect `whoami-public` in place of `api-direct`. It assumes the configured ingress class and TLS setup are available.
 
-Keep `operator.applyChanges=false` while checking the plan. Before enabling writes, substitute a hostname in a zone you control, update both suffix policies to match, and use the write-scoped tunnel token.
+### Enable writes
+
+1. Choose a hostname in a zone you control. Update the namespace suffix annotation and, if configured, the operator-wide allowlist. Set up DNS for the hostname and verify the origin responds.
+2. Review the route status with `operator.applyChanges=false`. Once the plan looks right, replace the read token with one that has Cloudflare Tunnel Write permission and set `operator.applyChanges=true`. Apply the settings through Helm or Flux.
+3. Keep `operator.mutationMode=CreateUpdateOnly` and both deletion limits at zero. Verify the hostname reports `Ready=True` and test it over the tunnel.
+
+These settings allow route creation and updates. A reconciliation plan containing deletions can be blocked, including when you remove or rename a managed hostname. If you want the operator to remove managed routes, switch to `operator.mutationMode=Full` and set explicit positive limits for `operator.maxDeleteCount` and `operator.maxDeletePercentage`. Check which managed routes will be affected before changing the settings.
 
 If you use Flux instead of manual Helm, start with:
 
@@ -242,12 +252,14 @@ helm upgrade --install cloudflare-tunnel-operator `
   --set cloudflare.existingSecretName=cloudflare-tunnel-operator `
   --set operator.managedTunnelName=public-tunnel `
   --set operator.ingressTargetUrl=https://traefik-cloudflare-tunnel.traefik.svc.cluster.local `
-  --version 1.2.2-rc1 `
   --values operator-values.yaml `
+  --set operator.mutationMode=CreateUpdateOnly `
+  --set operator.maxDeleteCount=0 `
+  --set operator.maxDeletePercentage=0 `
   --set operator.applyChanges=false
 ```
 
-Keep `operator.applyChanges=false` for the first run. The operator will plan reconciliation and update CRD status without writing Cloudflare tunnel config. Set it to `true` only after validating logs, status, and ownership behavior.
+Use the [test app](#create-a-test-app) to inspect your first reconciliation, then follow the [write-enable steps](#enable-writes).
 
 By default, the chart deploys the image tag matching the chart `appVersion`. Override `image.tag` only when you intentionally want a different image version.
 
@@ -273,13 +285,13 @@ The validating admission webhook is optional. For shared clusters it is a good n
 The operator keeps its normal HTTP management and health endpoint on port `8080` even when the webhook TLS listener is enabled on `8443`, so the standard liveness and readiness probes remain valid in both modes.
 Use a dedicated webhook certificate secret, and when changing issuers prefer rotating by changing `webhook.certificate.secretName` rather than reusing an old secret issued by a different signer. The chart now derives the managed `Certificate` object identity from that secret name so a secret rotation creates a fresh cert-manager certificate resource instead of trying to patch an older one in place.
 
-For an existing evaluation install at `1.2.2-rc1`, use your issuer name and retain the release values while enabling the webhook:
+Use your installed chart version and issuer name to enable the webhook while retaining your release values:
 
 ```bash
-helm upgrade cloudflare-tunnel-operator promethix/promethix-cloudflare-tunnel-operator --namespace cloudflare-tunnel-operator-system --version 1.2.2-rc1 --reuse-values --set webhook.enabled=true --set webhook.certificate.issuerRef.name=platform-ca --set webhook.failurePolicy=Ignore
+helm upgrade cloudflare-tunnel-operator promethix/promethix-cloudflare-tunnel-operator --namespace cloudflare-tunnel-operator-system --version "<installed-chart-version>" --reuse-values --set webhook.enabled=true --set webhook.certificate.issuerRef.name=platform-ca --set webhook.failurePolicy=Ignore
 ```
 
-Wait for the webhook Certificate to report Ready and confirm the API server reaches the webhook by submitting a schema-valid hostname outside the demo namespace allowlist with `kubectl apply --dry-run=server`. Look for a denial from the operator webhook. Once verified, repeat the upgrade with `webhook.failurePolicy=Fail`. For other installations, use their installed chart version and issuer.
+Wait for the webhook Certificate to report Ready and confirm the API server reaches the webhook by submitting a schema-valid hostname outside the demo namespace allowlist with `kubectl apply --dry-run=server`. Look for a denial from the operator webhook. Once verified, repeat the upgrade with `webhook.failurePolicy=Fail`.
 
 For shared clusters, the recommended ingress posture is:
 
